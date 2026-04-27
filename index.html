@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1365 봉사 출석부</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --primary:#1a6b3c; --primary-light:#2d9c5a; --primary-pale:#e8f5ee;
+  --accent:#f0a500; --danger:#e03e3e; --bg:#f4f6f4;
+  --card:#fff; --text:#1a2a1e; --muted:#6b7e70;
+  --border:#d4e4d8; --shadow:0 2px 12px rgba(26,107,60,.10); --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+/* ── 공통 ── */
+.app-header{background:var(--primary);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.hrow{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.hrow h2{font-size:16px;font-weight:700;flex:1}
+.hsub{font-size:11px;opacity:.7}
+.back-btn{background:rgba(255,255,255,.18);border:none;color:#fff;border-radius:8px;padding:5px 12px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.form-label{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;display:block}
+.form-group{margin-bottom:14px}
+.fi{width:100%;padding:12px 13px;border:2px solid var(--border);border-radius:11px;font-size:14px;font-family:inherit;color:var(--text);background:#fff;appearance:none;outline:none}
+.fi:focus{border-color:var(--primary-light)}
+.sel-wrap{position:relative}
+.sel-wrap::after{content:'▾';position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.btn-p{width:100%;padding:14px;background:var(--primary);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-p:active{background:#145530}
+
+/* ── 로그인 ── */
+#loginScreen{justify-content:center;background:linear-gradient(160deg,#1a6b3c,#0d3d22);padding:28px 22px}
+.logo{text-align:center;margin-bottom:32px}
+.logo .icon{font-size:56px;display:block;margin-bottom:8px}
+.logo h2{color:#fff;font-size:22px;font-weight:900}
+.logo p{color:rgba(255,255,255,.6);font-size:13px;margin-top:4px}
+.login-card{background:#fff;border-radius:20px;padding:26px 22px;box-shadow:0 8px 32px rgba(0,0,0,.25)}
+.admin-link{text-align:center;margin-top:14px;font-size:13px;color:rgba(255,255,255,.55);cursor:pointer;text-decoration:underline}
+
+/* ── 활동정보 패널 ── */
+.info-panel{background:#fff;border-bottom:1px solid var(--border);padding:12px 16px}
+.panel-title{font-size:12px;font-weight:700;color:var(--primary);margin-bottom:10px}
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ifield{display:flex;flex-direction:column;gap:3px}
+.ifield.full{grid-column:1/-1}
+.ifield label{font-size:10px;font-weight:700;color:var(--muted)}
+.ifield input,.ifield span{padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;color:var(--text)}
+.ifield input:focus{border-color:var(--primary-light)}
+.ifield span{background:var(--bg);color:var(--muted);font-size:12px}
+
+/* ── 툴바 ── */
+.toolbar{background:#fff;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.tg{display:flex;flex-direction:column;gap:3px}
+.tg label{font-size:10px;font-weight:700;color:var(--muted)}
+.ti{padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;width:86px;outline:none}
+.ti:focus{border-color:var(--primary-light)}
+.btn-apply{padding:8px 14px;background:var(--primary-pale);color:var(--primary);border:none;border-radius:8px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
+
+/* ── 통계바 ── */
+.stats-bar{padding:8px 16px;background:var(--primary-pale);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.stats-bar span{font-size:13px;color:var(--primary);font-weight:600}
+.btn-all{padding:5px 12px;border:1.5px solid var(--primary);background:#fff;color:var(--primary);border-radius:8px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
+
+/* ── 명단 ── */
+.member-list{padding:10px 12px;flex:1;overflow-y:auto}
+.member-card{background:var(--card);border-radius:var(--r);padding:13px 15px;margin-bottom:8px;box-shadow:var(--shadow);border:2px solid transparent;cursor:pointer;position:relative;transition:border-color .15s}
+.member-card.checked{border-color:var(--primary-light);background:#f0faf4}
+.member-card.checked::after{content:'✓';position:absolute;right:15px;top:50%;transform:translateY(-50%);color:var(--primary-light);font-size:22px;font-weight:900}
+.mtop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--primary-pale);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--primary);flex-shrink:0}
+.member-card.checked .avatar{background:var(--primary);color:#fff}
+/* 신규 회원은 주황색 */
+.member-card.new-member .avatar{background:#fff3e0;color:#e67300}
+.member-card.new-member{border-color:#f0a500 !important}
+.m-name{font-size:15px;font-weight:700}
+.m-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.m-times{display:flex;gap:8px}
+.tbox{flex:1;background:var(--bg);border-radius:8px;padding:7px 10px;border:1.5px solid var(--border);display:flex;flex-direction:column;gap:2px}
+.tbox label{font-size:10px;color:var(--muted);font-weight:600}
+.tbox input{font-size:14px;font-weight:700;color:var(--text);background:transparent;border:none;outline:none;font-family:inherit;width:100%}
+/* 신규회원 하단 버튼줄 */
+.new-actions{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.btn-keep{flex:1;padding:8px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-once{flex:1;padding:8px;background:#fff;color:var(--muted);border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
+.new-badge{font-size:10px;background:#f0a500;color:#fff;border-radius:10px;padding:2px 7px;margin-left:6px;font-weight:700;vertical-align:middle}
+
+/* ── 하단 버튼 ── */
+.bottom-bar{padding:12px 16px 28px;background:#fff;border-top:1px solid var(--border);display:flex;gap:8px}
+.btn-save{flex:1;padding:14px;background:var(--primary);color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-prev-sm{padding:14px 14px;background:var(--primary-pale);color:var(--primary);border:none;border-radius:12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-new-member{padding:14px 14px;background:#fff3e0;color:#c77800;border:none;border-radius:12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+
+/* ── 관리자 ── */
+.admin-content{padding:16px;flex:1;overflow-y:auto}
+.admin-card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.admin-card h3{font-size:14px;font-weight:700;margin-bottom:14px;color:var(--primary)}
+.inline-form .form-group{margin-bottom:11px}
+.inline-form .fi{padding:10px 12px;font-size:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mrow{display:flex;gap:6px;margin-bottom:8px}
+.mrow .fi{flex:1}
+.mrow .fi.num{width:120px;flex:none}
+.btn-plus{padding:10px 14px;background:var(--primary-pale);color:var(--primary);border:none;border-radius:10px;font-size:18px;cursor:pointer;flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;min-height:10px}
+.chip{background:var(--primary);color:#fff;border-radius:20px;padding:5px 12px;font-size:12px;display:flex;align-items:center;gap:5px}
+.chip button{background:rgba(255,255,255,.3);border:none;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.btn-submit{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:4px}
+.g-item{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:8px}
+.g-item:last-child{border-bottom:none}
+.g-badge{width:34px;height:34px;border-radius:8px;background:var(--primary-pale);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.g-info{flex:1;min-width:0}
+.g-info strong{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-info span{font-size:11px;color:var(--muted)}
+.g-btns{display:flex;gap:5px;flex-shrink:0}
+.btn-edit{background:var(--primary-pale);color:var(--primary);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+.btn-del{background:#fff2f2;color:var(--danger);border:1px solid #fbb;border-radius:8px;padding:5px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+.divider{height:1px;background:var(--border);margin:14px 0}
+.pw-change-box{background:var(--bg);border-radius:12px;padding:14px;margin-top:4px}
+.pw-change-box h4{font-size:13px;font-weight:700;color:var(--primary);margin-bottom:12px}
+.btn-pw-save{width:100%;padding:11px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:4px}
+
+/* ── 모달 ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:540px;padding:20px 20px 32px;max-height:90vh;overflow-y:auto;animation:up .25s ease}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+.mhandle{width:40px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 16px}
+.mtitle{font-size:16px;font-weight:700;margin-bottom:4px;color:var(--primary)}
+.msub{font-size:12px;color:var(--muted);margin-bottom:14px}
+.prev-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
+.prev-table th{background:var(--primary);color:#fff;padding:7px 5px;text-align:center;font-weight:600;white-space:nowrap}
+.prev-table td{padding:7px 5px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+.prev-table tr:nth-child(even) td{background:var(--bg)}
+.mbtns{display:flex;gap:8px;margin-bottom:8px}
+.btn-dl{flex:1;padding:13px;background:var(--primary);color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-kakao{flex:1;padding:13px;background:#fee500;color:#3a1d1d;border:none;border-radius:12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-close{width:100%;padding:12px;background:var(--bg);color:var(--muted);border:none;border-radius:12px;font-size:14px;font-family:inherit;cursor:pointer}
+
+/* 단체 수정 모달 */
+.edit-member-list{max-height:260px;overflow-y:auto;margin-bottom:10px}
+.edit-m-row{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--border)}
+.edit-m-row:last-child{border-bottom:none}
+.edit-m-row .fi{padding:7px 10px;font-size:13px}
+.edit-m-row .btn-del{padding:5px 8px;font-size:11px}
+
+/* 신규 추가 모달 */
+.new-m-modal .modal-sheet{border-radius:20px 20px 0 0}
+
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:#1a2a1e;color:#fff;padding:12px 22px;border-radius:30px;font-size:13px;opacity:0;pointer-events:none;z-index:400;transition:all .3s;white-space:pre-line;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty{text-align:center;padding:36px 20px;color:var(--muted)}
+.empty .icon{font-size:44px;margin-bottom:10px}
+.empty p{font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════
+  화면 1: 단체 로그인
+══════════════════════════ -->
+<div id="loginScreen" class="screen active">
+  <div class="logo">
+    <span class="icon">🌿</span>
+    <h2>1365 봉사 출석부</h2>
+    <p>단체별 출석체크 · 1365 엑셀 자동 생성</p>
+  </div>
+  <div class="login-card">
+    <div class="form-group">
+      <label class="form-label">📋 단체 선택</label>
+      <div class="sel-wrap">
+        <select id="groupSelect" class="fi"></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">🔒 비밀번호</label>
+      <input id="loginPw" class="fi" type="password" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn-p" onclick="doLogin()">출석부 불러오기 →</button>
+  </div>
+  <p class="admin-link" onclick="showAdminLogin()">⚙️ 관리자 모드</p>
+</div>
+
+<!-- ══════════════════════════
+  화면 2: 관리자 로그인
+══════════════════════════ -->
+<div id="adminLoginScreen" class="screen">
+  <div style="justify-content:center;display:flex;flex-direction:column;flex:1;background:linear-gradient(160deg,#1a4a6b,#0d2a3d);padding:28px 22px">
+    <div class="logo">
+      <span class="icon">⚙️</span>
+      <h2>관리자 로그인</h2>
+      <p>관리자 전용 페이지입니다</p>
+    </div>
+    <div class="login-card">
+      <div class="form-group">
+        <label class="form-label">🆔 관리자 아이디</label>
+        <input id="adminId" class="fi" type="text" placeholder="아이디 입력" onkeydown="if(event.key==='Enter')document.getElementById('adminPw').focus()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">🔒 비밀번호</label>
+        <input id="adminPw" class="fi" type="password" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')doAdminLogin()">
+      </div>
+      <button class="btn-p" onclick="doAdminLogin()">관리자 모드 진입 →</button>
+    </div>
+    <p class="admin-link" onclick="showScreen('loginScreen')">← 단체 로그인으로 돌아가기</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+  화면 3: 출석부
+══════════════════════════ -->
+<div id="attendanceScreen" class="screen">
+  <div class="app-header">
+    <div class="hrow">
+      <button class="back-btn" onclick="goBack()">← 뒤로</button>
+      <h2 id="attGroupName">단체명</h2>
+    </div>
+    <div class="hsub" id="attDate"></div>
+  </div>
+
+  <!-- 활동 정보 -->
+  <div class="info-panel">
+    <div class="panel-title">📌 1365 활동정보 (엑셀에 자동 반영)</div>
+    <div class="igrid">
+      <div class="ifield">
+        <label>자원봉사 활동내용</label>
+        <input id="actContent" type="text" placeholder="예) 댕댕공방">
+      </div>
+      <div class="ifield">
+        <label>봉사일자 (YYYYMMDD)</label>
+        <input id="actDate" type="text" placeholder="예) 20260420">
+      </div>
+    </div>
+  </div>
+
+  <!-- 기본 시간 -->
+  <div class="toolbar">
+    <div class="tg"><label>활동시작 (기본)</label><input type="text" id="defStart" class="ti" value="1000" maxlength="4"></div>
+    <div class="tg"><label>활동종료 (기본)</label><input type="text" id="defEnd"   class="ti" value="1400" maxlength="4"></div>
+    <button class="btn-apply" onclick="applyTime()">일괄적용</button>
+  </div>
+
+  <!-- 통계 -->
+  <div class="stats-bar">
+    <span id="statsText">출석: 0명 / 전체: 0명</span>
+    <button class="btn-all" id="allBtn" onclick="toggleAll()">전체 출석</button>
+  </div>
+
+  <div class="member-list" id="memberList"></div>
+
+  <div class="bottom-bar">
+    <button class="btn-new-member" onclick="openNewMemberModal()">👤+ 신규</button>
+    <button class="btn-prev-sm" onclick="showPreview()">👁 미리보기</button>
+    <button class="btn-save" onclick="saveAndExport()">📥 엑셀저장&amp;전송</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+  화면 4: 관리자
+══════════════════════════ -->
+<div id="adminScreen" class="screen">
+  <div class="app-header">
+    <div class="hrow">
+      <button class="back-btn" onclick="showScreen('loginScreen');renderSelect()">← 나가기</button>
+      <h2>⚙️ 관리자 모드</h2>
+    </div>
+  </div>
+  <div class="admin-content">
+
+    <!-- 관리자 정보 설정 -->
+    <div class="admin-card">
+      <h3>👤 관리자 정보 설정</h3>
+      <div class="inline-form">
+        <div class="form-group">
+          <label class="form-label">관리자 이름 <span style="color:var(--muted);font-weight:400">(모든 출석부 엑셀에 자동 입력됨)</span></label>
+          <input id="cfgManagerName" class="fi" type="text" placeholder="예) 홍길동">
+        </div>
+        <div class="form-group">
+          <label class="form-label">관리자 1365 회원번호</label>
+          <input id="cfgManagerNum" class="fi" type="text" placeholder="예) 20498789">
+        </div>
+        <button class="btn-submit" onclick="saveManagerInfo()">💾 관리자 정보 저장</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- 비밀번호 변경 -->
+      <div class="pw-change-box">
+        <h4>🔑 관리자 비밀번호 변경</h4>
+        <div class="form-group">
+          <label class="form-label">현재 비밀번호</label>
+          <input id="pwCurrent" class="fi" type="password" placeholder="현재 비밀번호">
+        </div>
+        <div class="form-group">
+          <label class="form-label">새 비밀번호</label>
+          <input id="pwNew1" class="fi" type="password" placeholder="새 비밀번호 입력">
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">새 비밀번호 확인</label>
+          <input id="pwNew2" class="fi" type="password" placeholder="새 비밀번호 재입력">
+        </div>
+        <button class="btn-pw-save" onclick="changeAdminPw()">비밀번호 변경</button>
+      </div>
+    </div>
+
+    <!-- 단체 등록 -->
+    <div class="admin-card">
+      <h3>➕ 새 단체 등록</h3>
+      <div class="inline-form">
+        <div class="row2">
+          <div class="form-group">
+            <label class="form-label">단체명</label>
+            <input id="newGName" class="fi" type="text" placeholder="예) 행복봉사단">
+          </div>
+          <div class="form-group">
+            <label class="form-label">단체 비밀번호</label>
+            <input id="newGPw" class="fi" type="text" placeholder="4~10자">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">활동명</label>
+          <input id="newGActivity" class="fi" type="text" placeholder="예) 여성 미용 자원봉사활동">
+        </div>
+        <div class="row2">
+          <div class="form-group">
+            <label class="form-label">활동번호</label>
+            <input id="newGActNum" class="fi" type="text" placeholder="예) 3437415">
+          </div>
+          <div class="form-group">
+            <label class="form-label">단체번호</label>
+            <input id="newGGrpNum" class="fi" type="text" placeholder="예) 1231234">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">봉사자 명단 추가</label>
+          <div class="mrow">
+            <input id="mName" class="fi" type="text" placeholder="이름" onkeydown="if(event.key==='Enter')document.getElementById('mNum').focus()">
+            <input id="mNum"  class="fi num" type="text" placeholder="회원번호" onkeydown="if(event.key==='Enter')addChip()">
+            <button class="btn-plus" onclick="addChip()">+</button>
+          </div>
+          <div class="chips" id="chips"></div>
+        </div>
+        <button class="btn-submit" onclick="saveGroup()">✅ 단체 저장</button>
+      </div>
+    </div>
+
+    <!-- 단체 목록 -->
+    <div class="admin-card">
+      <h3>📋 등록된 단체 목록</h3>
+      <div id="gList"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════
+  모달: 엑셀 미리보기
+══════════════════════════ -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-sheet">
+    <div class="mhandle"></div>
+    <div class="mtitle">📊 1365 엑셀 미리보기</div>
+    <div class="msub" id="mSub"></div>
+    <div id="mContent" style="overflow-x:auto"></div>
+    <div class="mbtns">
+      <button class="btn-dl"    onclick="downloadExcel()">📥 엑셀 다운로드</button>
+      <button class="btn-kakao" onclick="shareKakao()">💬 카카오톡 공유</button>
+    </div>
+    <button class="btn-close" onclick="closeModal('previewModal')">닫기</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+  모달: 신규 봉사자 추가
+══════════════════════════ -->
+<div class="modal-overlay new-m-modal" id="newMemberModal">
+  <div class="modal-sheet">
+    <div class="mhandle"></div>
+    <div class="mtitle">👤 신규 봉사자 추가</div>
+    <div class="msub">오늘 처음 참여하는 봉사자를 추가합니다</div>
+    <div class="form-group">
+      <label class="form-label">이름 <span style="color:var(--danger)">*</span></label>
+      <input id="nmName" class="fi" type="text" placeholder="이름 입력">
+    </div>
+    <div class="form-group">
+      <label class="form-label">1365 회원번호</label>
+      <input id="nmNum" class="fi" type="text" placeholder="회원번호 입력 (선택)">
+    </div>
+    <div class="mbtns">
+      <button class="btn-dl" onclick="addNewMember()">추가하기</button>
+    </div>
+    <button class="btn-close" onclick="closeModal('newMemberModal')">닫기</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+  모달: 단체 수정
+══════════════════════════ -->
+<div class="modal-overlay" id="editGroupModal">
+  <div class="modal-sheet">
+    <div class="mhandle"></div>
+    <div class="mtitle">✏️ 단체 수정</div>
+    <input type="hidden" id="editGId">
+    <div class="form-group">
+      <label class="form-label">단체명</label>
+      <input id="editGName" class="fi" type="text">
+    </div>
+    <div class="form-group">
+      <label class="form-label">단체 비밀번호</label>
+      <input id="editGPw" class="fi" type="text">
+    </div>
+    <div class="form-group">
+      <label class="form-label">활동명</label>
+      <input id="editGActivity" class="fi" type="text">
+    </div>
+    <div class="row2">
+      <div class="form-group">
+        <label class="form-label">활동번호</label>
+        <input id="editGActNum" class="fi" type="text" placeholder="예) 3437415">
+      </div>
+      <div class="form-group">
+        <label class="form-label">단체번호</label>
+        <input id="editGGrpNum" class="fi" type="text" placeholder="예) 1231234">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">봉사자 명단</label>
+      <div class="mrow">
+        <input id="editMName" class="fi" type="text" placeholder="이름" onkeydown="if(event.key==='Enter')document.getElementById('editMNum').focus()">
+        <input id="editMNum"  class="fi num" type="text" placeholder="회원번호" onkeydown="if(event.key==='Enter')addEditChip()">
+        <button class="btn-plus" onclick="addEditChip()">+</button>
+      </div>
+      <div class="edit-member-list" id="editMemberList"></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn-dl" onclick="saveEditGroup()">💾 저장</button>
+    </div>
+    <button class="btn-close" onclick="closeModal('editGroupModal')">닫기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+// 스토리지 키 & 기본 구조
+// ══════════════════════════════════════════
+const K_GROUPS  = 'vol_groups_v4';
+const K_ADMIN   = 'vol_admin_v1';
+
+const getGroups  = () => { try { return JSON.parse(localStorage.getItem(K_GROUPS))||[]; } catch(e){return[];} };
+const saveGroups = g => localStorage.setItem(K_GROUPS, JSON.stringify(g));
+
+function getAdmin(){
+  try {
+    const a = JSON.parse(localStorage.getItem(K_ADMIN));
+    if(a) return a;
+  } catch(e){}
+  // 기본값
+  return { id:'ydp1365', password:'ydp136513', managerName:'', managerNum:'' };
+}
+const saveAdmin = a => localStorage.setItem(K_ADMIN, JSON.stringify(a));
+
+function initData(){
+  // 관리자 초기화 (처음 한 번만)
+  if(!localStorage.getItem(K_ADMIN)){
+    saveAdmin({ id:'ydp1365', password:'ydp136513', managerName:'', managerNum:'' });
+  }
+  if(!getGroups().length){
+    saveGroups([
+      { id:'g1', name:'행복봉사단', password:'1234', activityName:'지역사회 봉사활동',
+        members:[
+          {id:'m1',name:'김철수',num:'20111111'},
+          {id:'m2',name:'이영희',num:'20222222'},
+          {id:'m3',name:'박지민',num:'20333333'}
+        ]},
+      { id:'g2', name:'사랑나눔회', password:'5678', activityName:'노인복지 봉사활동',
+        members:[
+          {id:'m4',name:'홍길동',num:'20444444'},
+          {id:'m5',name:'성춘향',num:'20555555'}
+        ]}
+    ]);
+  }
+}
+
+// ══════════════════════════════════════════
+// 화면 전환
+// ══════════════════════════════════════════
+const showScreen = id => {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+};
+const goBack = () => { showScreen('loginScreen'); renderSelect(); };
+
+// ══════════════════════════════════════════
+// 단체 로그인
+// ══════════════════════════════════════════
+function renderSelect(){
+  const sel = document.getElementById('groupSelect');
+  const gs  = getGroups();
+  sel.innerHTML = '<option value="">— 단체를 선택하세요 —</option>';
+  gs.forEach(g => { const o=document.createElement('option'); o.value=g.id; o.textContent=g.name; sel.appendChild(o); });
+  document.getElementById('loginPw').value = '';
+}
+
+function doLogin(){
+  const gid = document.getElementById('groupSelect').value;
+  const pw  = document.getElementById('loginPw').value;
+  if(!gid){ showToast('단체를 선택해주세요'); return; }
+  if(!pw) { showToast('비밀번호를 입력해주세요'); return; }
+  const g = getGroups().find(g=>g.id===gid);
+  if(!g||g.password!==pw){ showToast('비밀번호가 틀렸습니다 ❌'); return; }
+  openAttendance(g);
+}
+
+// ══════════════════════════════════════════
+// 관리자 로그인
+// ══════════════════════════════════════════
+function showAdminLogin(){
+  document.getElementById('adminId').value = '';
+  document.getElementById('adminPw').value = '';
+  showScreen('adminLoginScreen');
+}
+
+function doAdminLogin(){
+  const id = document.getElementById('adminId').value.trim();
+  const pw = document.getElementById('adminPw').value;
+  const a  = getAdmin();
+  if(id!==a.id||pw!==a.password){ showToast('아이디 또는 비밀번호가 틀렸습니다 ❌'); return; }
+  openAdminScreen();
+}
+
+function openAdminScreen(){
+  const a = getAdmin();
+  document.getElementById('cfgManagerName').value = a.managerName||'';
+  document.getElementById('cfgManagerNum').value  = a.managerNum||'';
+  document.getElementById('pwCurrent').value = '';
+  document.getElementById('pwNew1').value    = '';
+  document.getElementById('pwNew2').value    = '';
+  pending=[]; renderChips();
+  document.getElementById('newGName').value     = '';
+  document.getElementById('newGPw').value       = '';
+  document.getElementById('newGActivity').value = '';
+  renderGList();
+  showScreen('adminScreen');
+}
+
+// ── 관리자 정보 저장 ──
+function saveManagerInfo(){
+  const name = document.getElementById('cfgManagerName').value.trim();
+  const num  = document.getElementById('cfgManagerNum').value.trim();
+  const a = getAdmin();
+  a.managerName = name;
+  a.managerNum  = num;
+  saveAdmin(a);
+  showToast('관리자 정보가 저장되었습니다 ✅');
+}
+
+// ── 비밀번호 변경 ──
+function changeAdminPw(){
+  const cur  = document.getElementById('pwCurrent').value;
+  const nw1  = document.getElementById('pwNew1').value;
+  const nw2  = document.getElementById('pwNew2').value;
+  const a    = getAdmin();
+  if(cur !== a.password){ showToast('현재 비밀번호가 틀렸습니다 ❌'); return; }
+  if(!nw1)              { showToast('새 비밀번호를 입력해주세요'); return; }
+  if(nw1 !== nw2)       { showToast('새 비밀번호가 서로 다릅니다 ❌\n다시 확인해주세요'); return; }
+  if(nw1.length < 4)    { showToast('비밀번호는 4자 이상이어야 합니다'); return; }
+  a.password = nw1;
+  saveAdmin(a);
+  document.getElementById('pwCurrent').value = '';
+  document.getElementById('pwNew1').value    = '';
+  document.getElementById('pwNew2').value    = '';
+  showToast('비밀번호가 변경되었습니다 ✅');
+}
+
+// ══════════════════════════════════════════
+// 출석부 열기
+// ══════════════════════════════════════════
+let currentGroup = null;
+let attData      = [];   // {member, checked, start, end, isNew, keepInList}
+let allChecked   = false;
+
+function openAttendance(g){
+  currentGroup = g;
+  attData = g.members.map(m=>({
+    member: m, checked:false,
+    start: document.getElementById('defStart').value||'1000',
+    end:   document.getElementById('defEnd').value||'1400',
+    isNew: false, keepInList: false
+  }));
+
+  document.getElementById('attGroupName').textContent = g.name + ' 출석부';
+  document.getElementById('attDate').textContent      = '봉사일자: ' + todayDisplay();
+  document.getElementById('actDate').value            = todayYMD();
+
+  renderMembers();
+  updateStats();
+  showScreen('attendanceScreen');
+}
+
+// ══════════════════════════════════════════
+// 명단 렌더링
+// ══════════════════════════════════════════
+function renderMembers(){
+  const el = document.getElementById('memberList');
+  if(!attData.length){
+    el.innerHTML='<div class="empty"><div class="icon">👥</div><p>등록된 봉사자가 없습니다.<br>관리자 모드에서 명단을 추가해주세요.</p></div>';
+    return;
+  }
+  el.innerHTML = attData.map((d,i)=>`
+    <div class="member-card ${d.checked?'checked':''} ${d.isNew?'new-member':''}" id="c${i}" onclick="toggleMember(${i})">
+      <div class="mtop">
+        <div class="avatar">${d.member.name.charAt(0)}</div>
+        <div>
+          <div class="m-name">${d.member.name}${d.isNew?'<span class="new-badge">신규</span>':''}</div>
+          <div class="m-sub" id="sub${i}">회원번호: ${d.member.num||'없음'} | ${d.checked?'✅ 출석':'— 미출석'}</div>
+        </div>
+      </div>
+      <div class="m-times" onclick="event.stopPropagation()">
+        <div class="tbox"><label>활동시작 (HHMM)</label><input type="text" maxlength="4" value="${d.start}" onchange="setTime(${i},'start',this.value)" onclick="event.stopPropagation()"></div>
+        <div class="tbox"><label>활동종료 (HHMM)</label><input type="text" maxlength="4" value="${d.end}"   onchange="setTime(${i},'end',this.value)"   onclick="event.stopPropagation()"></div>
+      </div>
+      ${d.isNew ? `
+      <div class="new-actions" onclick="event.stopPropagation()">
+        <button class="btn-keep ${d.keepInList?'':'btn-once'}" id="keepBtn${i}" onclick="toggleKeep(${i})">
+          ${d.keepInList?'✅ 명단에 계속 포함':'명단에 추가 저장'}
+        </button>
+        <button class="btn-once" onclick="removeNewMember(${i})">오늘만 (제거)</button>
+      </div>` : ''}
+    </div>`).join('');
+}
+
+function toggleMember(i){
+  attData[i].checked = !attData[i].checked;
+  const c=document.getElementById('c'+i), on=attData[i].checked;
+  c.classList.toggle('checked',on);
+  document.getElementById('sub'+i).textContent=`회원번호: ${attData[i].member.num||'없음'} | ${on?'✅ 출석':'— 미출석'}`;
+  const av=c.querySelector('.avatar');
+  av.style.background = on ? 'var(--primary)' : (attData[i].isNew ? '' : '');
+  av.style.color       = on ? '#fff' : '';
+  updateStats();
+}
+
+const setTime=(i,f,v)=>attData[i][f]=v;
+
+function toggleKeep(i){
+  attData[i].keepInList = !attData[i].keepInList;
+  const btn = document.getElementById('keepBtn'+i);
+  btn.textContent = attData[i].keepInList ? '✅ 명단에 계속 포함' : '명단에 추가 저장';
+  btn.classList.toggle('btn-once', !attData[i].keepInList);
+}
+
+function removeNewMember(i){
+  attData.splice(i,1);
+  renderMembers();
+  updateStats();
+}
+
+function applyTime(){
+  const s=document.getElementById('defStart').value, e=document.getElementById('defEnd').value;
+  attData.forEach(d=>{d.start=s;d.end=e;});
+  renderMembers();
+  showToast('활동 시간이 일괄 적용되었습니다 ✓');
+}
+
+function toggleAll(){
+  allChecked=!allChecked;
+  attData.forEach(d=>d.checked=allChecked);
+  document.getElementById('allBtn').textContent=allChecked?'전체 해제':'전체 출석';
+  renderMembers(); updateStats();
+}
+
+const updateStats=()=>{
+  const n=attData.filter(d=>d.checked).length;
+  document.getElementById('statsText').textContent=`출석: ${n}명 / 전체: ${attData.length}명`;
+};
+
+// ══════════════════════════════════════════
+// 신규 봉사자 추가
+// ══════════════════════════════════════════
+function openNewMemberModal(){
+  document.getElementById('nmName').value = '';
+  document.getElementById('nmNum').value  = '';
+  openModal('newMemberModal');
+}
+
+function addNewMember(){
+  const name = document.getElementById('nmName').value.trim();
+  const num  = document.getElementById('nmNum').value.trim();
+  if(!name){ showToast('이름을 입력해주세요'); return; }
+  const newEntry = {
+    member: { id:'new_'+Date.now(), name, num },
+    checked: true,   // 신규는 기본 출석 체크
+    start: document.getElementById('defStart').value||'1000',
+    end:   document.getElementById('defEnd').value||'1400',
+    isNew: true,
+    keepInList: false
+  };
+  attData.push(newEntry);
+  closeModal('newMemberModal');
+  renderMembers();
+  updateStats();
+  showToast(`"${name}" 추가됨\n명단 포함 여부를 카드에서 선택해주세요`);
+  // 새 카드로 스크롤
+  setTimeout(()=>{
+    const cards=document.querySelectorAll('.member-card');
+    if(cards.length) cards[cards.length-1].scrollIntoView({behavior:'smooth',block:'center'});
+  },100);
+}
+
+// ══════════════════════════════════════════
+// 저장 시 신규 봉사자 명단 반영
+// ══════════════════════════════════════════
+function persistNewMembers(){
+  const toKeep = attData.filter(d=>d.isNew && d.keepInList);
+  if(!toKeep.length) return;
+  const gs = getGroups();
+  const gi = gs.findIndex(g=>g.id===currentGroup.id);
+  if(gi<0) return;
+  toKeep.forEach(d=>{
+    gs[gi].members.push({id:'m'+Date.now()+Math.random(), name:d.member.name, num:d.member.num});
+  });
+  saveGroups(gs);
+  currentGroup = gs[gi];
+  showToast(`${toKeep.length}명이 명단에 추가 저장되었습니다 ✅`);
+}
+
+// ══════════════════════════════════════════
+// 활동정보 읽기
+// ══════════════════════════════════════════
+function getInfo(){
+  const a = getAdmin();
+  return {
+    managerName:  a.managerName||'',
+    managerNum:   a.managerNum||'',
+    activityNum:  currentGroup.activityNum||'',
+    activityName: currentGroup.activityName||'',
+    actContent:   document.getElementById('actContent').value.trim(),
+    activityDate: document.getElementById('actDate').value.trim()||todayYMD(),
+    groupNum:     currentGroup.groupNum||''
+  };
+}
+const getChecked = () => attData.filter(d=>d.checked);
+
+// ══════════════════════════════════════════
+// 엑셀 생성 (1365 정확한 양식)
+// ══════════════════════════════════════════
+function buildRows(){
+  const nfo=getInfo(), ck=getChecked();
+  const rows=[
+    ['관리자명','관리자 회원번호','활동번호','활동명','','','',''],
+    [nfo.managerName, nfo.managerNum, nfo.activityNum, nfo.activityName,'','','',''],
+    ['연번','봉사자명','봉사자 회원번호','자원봉사 활동내용','자원봉사일자','활동시작','활동종료','단체 번호'],
+    ...ck.map((d,i)=>[i+1, d.member.name, d.member.num||'', nfo.actContent, nfo.activityDate, d.start, d.end, nfo.groupNum])
+  ];
+  for(let i=ck.length+1;i<=10;i++) rows.push([i,'','','','','','','']);
+  return rows;
+}
+
+function downloadExcel(){
+  if(!getChecked().length){ showToast('출석 체크된 봉사자가 없습니다'); return; }
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(buildRows());
+  ws['!cols']=[{wch:10},{wch:14},{wch:14},{wch:20},{wch:14},{wch:8},{wch:8},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+  const nfo=getInfo();
+  XLSX.writeFile(wb,`반복활동_실적등록_${currentGroup.name}_${nfo.activityDate}.xlsx`);
+  showToast('엑셀 파일이 저장되었습니다 📥');
+}
+
+function showPreview(){
+  const ck=getChecked();
+  if(!ck.length){ showToast('출석 체크된 봉사자가 없습니다'); return; }
+  const nfo=getInfo();
+  document.getElementById('mSub').textContent=`활동명: ${nfo.activityName||'(미입력)'} | ${nfo.activityDate} | ${ck.length}명 출석`;
+  document.getElementById('mContent').innerHTML=`
+    <table class="prev-table">
+      <thead><tr><th>연번</th><th>봉사자명</th><th>회원번호</th><th>활동내용</th><th>일자</th><th>시작</th><th>종료</th><th>단체번호</th></tr></thead>
+      <tbody>${ck.map((d,i)=>`<tr><td>${i+1}</td><td>${d.member.name}${d.isNew?'<span class="new-badge">신규</span>':''}</td><td>${d.member.num||''}</td><td>${nfo.actContent}</td><td>${nfo.activityDate}</td><td>${d.start}</td><td>${d.end}</td><td>${nfo.groupNum}</td></tr>`).join('')}</tbody>
+    </table>`;
+  openModal('previewModal');
+}
+
+function saveAndExport(){
+  if(!getChecked().length){ showToast('출석 체크된 봉사자가 없습니다'); return; }
+  persistNewMembers();
+  downloadExcel();
+  setTimeout(()=>{
+    if(confirm(`엑셀이 저장되었습니다!\n\n카카오톡으로 파일을 보내려면:\n① 카카오톡 채팅방 → + → 파일\n② 다운로드 폴더에서 엑셀 파일 선택\n\n출석 인원: ${getChecked().length}명\n전송 안내문구를 클립보드에 복사할까요?`))
+      shareKakao();
+  },600);
+}
+
+function shareKakao(){
+  const ck=getChecked();
+  if(!ck.length){ showToast('출석 체크된 봉사자가 없습니다'); return; }
+  const nfo=getInfo();
+  const txt=`[1365 봉사 출석부]\n단체: ${currentGroup.name}\n활동명: ${nfo.activityName}\n활동번호: ${nfo.activityNum}\n봉사일자: ${nfo.activityDate}\n출석 인원: ${ck.length}명\n\n출석자: ${ck.map(d=>d.member.name).join(', ')}\n\n📎 첨부 엑셀을 1365 포털에 업로드해 주세요.`;
+  if(navigator.share){ navigator.share({title:'1365 봉사 출석부',text:txt}).catch(()=>copyClip(txt)); }
+  else copyClip(txt);
+}
+
+function copyClip(t){
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(()=>showToast('클립보드 복사 완료!\n카카오톡에 붙여넣기 하세요 📋'))
+    .catch(()=>{
+      const ta=document.createElement('textarea'); ta.value=t;
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+      document.body.removeChild(ta); showToast('클립보드에 복사되었습니다 📋');
+    });
+}
+
+// ══════════════════════════════════════════
+// 관리자 — 단체 관리
+// ══════════════════════════════════════════
+let pending = [];
+
+function addChip(){
+  const n=document.getElementById('mName').value.trim(), u=document.getElementById('mNum').value.trim();
+  if(!n){ showToast('이름을 입력해주세요'); return; }
+  pending.push({name:n,num:u});
+  document.getElementById('mName').value=''; document.getElementById('mNum').value='';
+  renderChips(); document.getElementById('mName').focus();
+}
+const removeChip = i => { pending.splice(i,1); renderChips(); };
+const renderChips = () => {
+  document.getElementById('chips').innerHTML=pending.map((m,i)=>`
+    <div class="chip">${m.name}${m.num?` (${m.num})`:''}<button onclick="removeChip(${i})">×</button></div>`).join('');
+};
+
+function saveGroup(){
+  const name=document.getElementById('newGName').value.trim();
+  const pw  =document.getElementById('newGPw').value.trim();
+  const act =document.getElementById('newGActivity').value.trim();
+  const actNum=document.getElementById('newGActNum').value.trim();
+  const grpNum=document.getElementById('newGGrpNum').value.trim();
+  if(!name){ showToast('단체명을 입력해주세요'); return; }
+  if(!pw)  { showToast('비밀번호를 입력해주세요'); return; }
+  if(!pending.length){ showToast('봉사자를 한 명 이상 추가해주세요'); return; }
+  const gs=getGroups();
+  gs.push({
+    id:'g'+Date.now(), name, password:pw, activityName:act,
+    activityNum:actNum, groupNum:grpNum,
+    members:pending.map((m,i)=>({id:'m'+Date.now()+i, name:m.name, num:m.num}))
+  });
+  saveGroups(gs);
+  document.getElementById('newGName').value='';
+  document.getElementById('newGPw').value='';
+  document.getElementById('newGActivity').value='';
+  document.getElementById('newGActNum').value='';
+  document.getElementById('newGGrpNum').value='';
+  pending=[]; renderChips(); renderGList();
+  showToast(`"${name}" 단체가 등록되었습니다 ✅`);
+}
+
+function renderGList(){
+  const gs=getGroups(), el=document.getElementById('gList');
+  if(!gs.length){ el.innerHTML='<div class="empty" style="padding:20px 0"><p>등록된 단체가 없습니다</p></div>'; return; }
+  el.innerHTML=gs.map(g=>`
+    <div class="g-item">
+      <div class="g-badge">🏷️</div>
+      <div class="g-info">
+        <strong>${g.name}</strong>
+        <span>${g.members.length}명 | 비번: ${g.password}${g.activityName?' | '+g.activityName:''}</span>
+      </div>
+      <div class="g-btns">
+        <button class="btn-edit" onclick="openEditGroup('${g.id}')">수정</button>
+        <button class="btn-del"  onclick="delGroup('${g.id}')">삭제</button>
+      </div>
+    </div>`).join('');
+}
+
+function delGroup(id){
+  if(!confirm('이 단체를 삭제하시겠습니까?')) return;
+  saveGroups(getGroups().filter(g=>g.id!==id)); renderGList(); showToast('삭제되었습니다');
+}
+
+// ── 단체 수정 모달 ──
+let editMembers = [];
+
+function openEditGroup(id){
+  const g = getGroups().find(g=>g.id===id);
+  if(!g) return;
+  document.getElementById('editGId').value       = id;
+  document.getElementById('editGName').value     = g.name;
+  document.getElementById('editGPw').value       = g.password;
+  document.getElementById('editGActivity').value = g.activityName||'';
+  document.getElementById('editGActNum').value   = g.activityNum||'';
+  document.getElementById('editGGrpNum').value   = g.groupNum||'';
+  document.getElementById('editMName').value     = '';
+  document.getElementById('editMNum').value      = '';
+  editMembers = g.members.map(m=>({...m}));
+  renderEditMembers();
+  openModal('editGroupModal');
+}
+
+function renderEditMembers(){
+  document.getElementById('editMemberList').innerHTML = editMembers.map((m,i)=>`
+    <div class="edit-m-row">
+      <input class="fi" type="text"   value="${m.name}" onchange="editMembers[${i}].name=this.value" placeholder="이름">
+      <input class="fi num" type="text" value="${m.num||''}" onchange="editMembers[${i}].num=this.value" placeholder="회원번호">
+      <button class="btn-del" onclick="editMembers.splice(${i},1);renderEditMembers()">삭제</button>
+    </div>`).join('');
+}
+
+function addEditChip(){
+  const n=document.getElementById('editMName').value.trim(), u=document.getElementById('editMNum').value.trim();
+  if(!n){ showToast('이름을 입력해주세요'); return; }
+  editMembers.push({id:'m'+Date.now(), name:n, num:u});
+  document.getElementById('editMName').value=''; document.getElementById('editMNum').value='';
+  renderEditMembers(); document.getElementById('editMName').focus();
+}
+
+function saveEditGroup(){
+  const id    = document.getElementById('editGId').value;
+  const name  = document.getElementById('editGName').value.trim();
+  const pw    = document.getElementById('editGPw').value.trim();
+  const act   = document.getElementById('editGActivity').value.trim();
+  const actNum= document.getElementById('editGActNum').value.trim();
+  const grpNum= document.getElementById('editGGrpNum').value.trim();
+  if(!name){ showToast('단체명을 입력해주세요'); return; }
+  if(!pw)  { showToast('비밀번호를 입력해주세요'); return; }
+  const gs = getGroups();
+  const gi = gs.findIndex(g=>g.id===id);
+  if(gi<0) return;
+  gs[gi] = { ...gs[gi], name, password:pw, activityName:act, activityNum:actNum, groupNum:grpNum, members:editMembers };
+  saveGroups(gs);
+  closeModal('editGroupModal'); renderGList();
+  showToast(`"${name}" 단체가 수정되었습니다 ✅`);
+}
+
+// ══════════════════════════════════════════
+// 모달
+// ══════════════════════════════════════════
+const openModal  = id => document.getElementById(id).classList.add('open');
+const closeModal = id => document.getElementById(id).classList.remove('open');
+document.querySelectorAll('.modal-overlay').forEach(el=>{
+  el.addEventListener('click', function(e){ if(e.target===this) this.classList.remove('open'); });
+});
+
+// ══════════════════════════════════════════
+// 유틸
+// ══════════════════════════════════════════
+const todayYMD = () => { const d=new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; };
+const todayDisplay = () => { const d=new Date(); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`; };
+
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ══════════════════════════════════════════
+// 초기화
+// ══════════════════════════════════════════
+initData();
+renderSelect();
+</script>
+</body>
+</html>
